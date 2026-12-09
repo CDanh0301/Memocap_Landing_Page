@@ -73,8 +73,11 @@ h1,h2,h3{text-wrap:balance}
 .ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px auto 0;max-width:min(760px,calc((100vh - 200px)*16/9))}
 .ctrl button{min-height:38px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--teal);font-weight:700;font-size:13.5px;padding:0 15px;display:inline-flex;align-items:center;gap:8px}
 .ctrl button.on{background:var(--teal);color:var(--paper);border-color:var(--teal)}
-.prog{flex:1 1 200px;height:8px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
-.prog i{position:absolute;inset:0 auto 0 0;width:0;background:var(--ochre);border-radius:4px}
+.prog{flex:1 1 200px;height:28px;margin:0 8px;position:relative;cursor:pointer;touch-action:none;outline:none}
+.prog::before{content:"";position:absolute;left:0;right:0;top:10px;height:8px;border-radius:4px;background:var(--line)}
+.prog i{position:absolute;left:0;top:10px;height:8px;width:0;background:var(--ochre);border-radius:4px}
+.prog b{position:absolute;top:6px;left:0;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--paper);border:3px solid var(--ochreD);box-shadow:0 2px 6px rgba(20,48,46,.25);transition:transform .15s}
+.prog:hover b,.prog:focus-visible b,.prog.drag b{transform:scale(1.25)}
 /* demo */
 .demo{padding:64px 0;background:linear-gradient(to bottom,var(--paper) 0,var(--paper) calc(100% - 90px),var(--cream) 100%)}
 .dgrid{display:flex;flex-wrap:wrap;gap:40px;align-items:flex-start;margin-top:8px}
@@ -280,12 +283,12 @@ h1,h2,h3{text-wrap:balance}
     <p class="kick rv">TRƯỚC VÀ SAU</p>
     <h2 class="h2 rv d1">Từ một mớ ảnh lộn xộn đến một thư viện biết việc.</h2>
     <span class="bar rv d1"></span>
-    <div class="stage rv d2" id="stage"><video id="fv" muted playsinline loop preload="metadata" poster="truoc-va-sau-poster.webp" aria-label="Video trước và sau: không có MemoCap, hàng nghìn ảnh chụp màn hình lộn xộn và không tìm được gì; có MemoCap, ảnh tự về đúng danh mục, tìm ra ngay địa chỉ quán phở."></video></div>
+    <div class="stage rv d2" id="stage"><video id="fv" muted playsinline preload="metadata" poster="truoc-va-sau-poster.webp" aria-label="Video trước và sau: không có MemoCap, hàng nghìn ảnh chụp màn hình lộn xộn và không tìm được gì; có MemoCap, ảnh tự về đúng danh mục, tìm ra ngay địa chỉ quán phở."></video></div>
     <div class="ctrl">
       <button id="fplay" type="button" aria-label="Phát"><svg id="fpi" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span id="fpl">Tạm dừng</span></button>
       <button id="fb" type="button" class="on">Không có MemoCap</button>
       <button id="fa2" type="button">Có MemoCap</button>
-      <div class="prog" aria-hidden="true"><i id="fprog"></i></div>
+      <div class="prog" id="fbar" role="slider" tabindex="0" aria-label="Tua video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fprog"></i><b id="fknob"></b></div>
     </div>
   </div>
 </section>
@@ -417,13 +420,20 @@ const v=$('fv'),st=$('stage');const small=matchMedia('(max-width:600px)').matche
 v.poster=small?'truoc-va-sau-4x5-poster.webp':'truoc-va-sau-poster.webp';
 v.src=small?'memocap-truoc-va-sau-4x5.mp4':'memocap-truoc-va-sau.mp4';
 const AFTER=9;let want=!RM;
-function ui(){const p=!v.paused;$('fpl').textContent=p?'Tạm dừng':'Phát';$('fplay').setAttribute('aria-label',p?'Tạm dừng':'Phát');$('fpi').innerHTML=p?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M6 4l14 8-14 8z"/>'}
-v.addEventListener('play',ui);v.addEventListener('pause',ui);
-v.addEventListener('timeupdate',()=>{const t=v.currentTime;$('fprog').style.width=(v.duration?t/v.duration*100:0)+'%';$('fb').classList.toggle('on',t<AFTER);$('fa2').classList.toggle('on',t>=AFTER);});
+function ui(){const p=!v.paused,lbl=p?'Tạm dừng':(v.ended?'Xem lại':'Phát');$('fpl').textContent=lbl;$('fplay').setAttribute('aria-label',lbl);$('fpi').innerHTML=p?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M6 4l14 8-14 8z"/>'}
+v.addEventListener('play',ui);v.addEventListener('pause',ui);v.addEventListener('ended',()=>{want=false;ui()});
+v.addEventListener('timeupdate',()=>{const t=v.currentTime;const pc=v.duration?t/v.duration*100:0;$('fprog').style.width=pc+'%';$('fknob').style.left=pc+'%';$('fbar').setAttribute('aria-valuenow',Math.round(pc));$('fb').classList.toggle('on',t<AFTER);$('fa2').classList.toggle('on',t>=AFTER);});
 const go=()=>v.play().catch(()=>{});
 $('fb').onclick=()=>{v.currentTime=0;want=true;go()};
 $('fa2').onclick=()=>{v.currentTime=AFTER;want=true;go()};
-$('fplay').onclick=()=>{if(v.paused){want=true;go()}else{want=false;v.pause()}};
+$('fplay').onclick=()=>{if(v.paused){if(v.ended)v.currentTime=0;want=true;go()}else{want=false;v.pause()}};
+{const bar=$('fbar');let wasPlaying=false;
+const seek=e=>{const r=bar.getBoundingClientRect();const f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));if(v.duration){v.currentTime=f*v.duration;v.dispatchEvent(new Event('timeupdate'))}};
+bar.addEventListener('pointerdown',e=>{wasPlaying=!v.paused;v.pause();bar.classList.add('drag');bar.setPointerCapture(e.pointerId);seek(e)});
+bar.addEventListener('pointermove',e=>{if(bar.classList.contains('drag'))seek(e)});
+const up=()=>{if(!bar.classList.contains('drag'))return;bar.classList.remove('drag');if(wasPlaying&&v.currentTime<v.duration-.05){want=true;go()}};
+bar.addEventListener('pointerup',up);bar.addEventListener('pointercancel',up);
+bar.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?2:e.key==='ArrowLeft'?-2:0;if(d&&v.duration){e.preventDefault();v.currentTime=Math.min(v.duration,Math.max(0,v.currentTime+d));v.dispatchEvent(new Event('timeupdate'))}});}
 new IntersectionObserver(es=>{if(es[0].isIntersecting){if(want)go()}else v.pause()},{threshold:.35}).observe(st);
 ui();
 }
